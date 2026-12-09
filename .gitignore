@@ -1,0 +1,34 @@
+# Data downloaded or generated at run time (FrameNet splits are tracked)
+data/*
+!data/README.md
+!data/fsp/
+data/fsp/*
+!data/fsp/*.pkl
+
+# External repositories cloned by hand (see README)
+references/
+
+# Run artifacts
+checkpoints/
+outputs/
+experiments/**/output/
+jobs/logs/
+wandb/
+*.ckpt
+*.safetensors
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
