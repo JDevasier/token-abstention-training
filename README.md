@@ -13,13 +13,13 @@ We release one checkpoint, the headline model from the paper: iLLaDA-8B-Instruct
 trained at `N=10` with trailing `<|null|>` padding. It is a merged, standalone Hugging Face
 checkpoint that includes the tokenizer with `<|null|>` registered.
 
-- Model: `<HF_MODEL_ID>` (link added after review)
+- Model: [`anon-2027-tat/iLLaDA-8B-Instruct-TAT`](https://huggingface.co/anon-2027-tat/iLLaDA-8B-Instruct-TAT)
 - Headline setting: one denoising step, `N=20` masks per slot, contiguous-span decoding
   (`--tokens-per-step all --constrain-to-span`).
 
 ```bash
 python experiments/phase2_architecture/run_infill_fe.py \
-    --model <HF_MODEL_ID> --data data/fsp/os_test.pkl \
+    --model anon-2027-tat/iLLaDA-8B-Instruct-TAT --data data/fsp/os_test.pkl \
     --key-set all --budget 20 --tokens-per-step all --limit 500 --seed 42 \
     --null-fix null_token --null-token "<|null|>" --constrain-to-span \
     --output outputs/tat_1step_n20_span.jsonl
@@ -31,7 +31,7 @@ same forward pass.
 
 ## Try it in Colab
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/<GITHUB_USER>/<REPO>/blob/main/notebooks/tat_demo.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JDevasier/token-abstention-training/blob/main/notebooks/tat_demo.ipynb)
 
 [`notebooks/tat_demo.ipynb`](notebooks/tat_demo.ipynb) walks through the problem and the fix with
 the real models, one forward pass at a time:

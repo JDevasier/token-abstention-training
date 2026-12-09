@@ -56,7 +56,7 @@ code(r"""
 """)
 
 code(r"""
-TAT_MODEL = "<HF_MODEL_ID>"               # the released TAT checkpoint
+TAT_MODEL = "anon-2027-tat/iLLaDA-8B-Instruct-TAT"               # the released TAT checkpoint
 BASE_MODEL = "GSAI-ML/iLLaDA-8B-Instruct"  # the model TAT was trained from
 N = 20                                     # mask positions per field (the paper's headline setting)
 """)
