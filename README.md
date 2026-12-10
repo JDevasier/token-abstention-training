@@ -1,11 +1,10 @@
 # Teaching Masked Diffusion Language Models to Say Nothing
 
-**Paper:** coming soon
-
-**Model:** `anon-2027-tat/iLLaDA-8B-Instruct-TAT`
-([Hugging Face](https://huggingface.co/anon-2027-tat/iLLaDA-8B-Instruct-TAT))
-
-## Abstract
+![Paper](https://img.shields.io/badge/Paper-coming%20soon-lightgrey)
+[![Model on Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Model-iLLaDA--8B--Instruct--TAT-yellow)](https://huggingface.co/anon-2027-tat/iLLaDA-8B-Instruct-TAT)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JDevasier/token-abstention-training/blob/main/notebooks/tat_demo.ipynb)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Python 3.10](https://img.shields.io/badge/python-3.10-blue)
 
 Masked diffusion language models (MDLMs) must fill every supplied mask position, even when the
 target text does not require every position to be filled. Without the ability to abstain from
@@ -18,6 +17,11 @@ dedicated null token (`<|null|>`). TAT achieves 100% schema compliance while fil
 templates in a single diffusion step, approaching a size-equivalent autoregressive model at 3.8×
 the throughput. Out-of-domain and cross-task transfer experiments demonstrate that TAT generalizes
 abstention capabilities across tasks and MDLMs.
+
+**Paper:** coming soon
+
+**Model:** `anon-2027-tat/iLLaDA-8B-Instruct-TAT`
+([Hugging Face](https://huggingface.co/anon-2027-tat/iLLaDA-8B-Instruct-TAT))
 
 ## In this repository
 
