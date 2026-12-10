@@ -96,8 +96,8 @@ def load(model_id):
     return model, tokenizer
 
 
-def unload(model):
-    del model
+def free_gpu():
+    """Release cached GPU memory after `del model` (call both at the top level of a cell)."""
     gc.collect()
     torch.cuda.empty_cache()
 
@@ -127,7 +127,7 @@ You are given a sentence and a frame with its associated frame elements and some
 
 def _clean(text):
     """Strip FrameNet definition markup."""
-    text = text.replace("​", "")
+    text = text.replace("\u200b", "")
     for a, b in (("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")):
         text = text.replace(a, b)
     text = re.sub(r"<ex>.*?</ex>", "", text, flags=re.DOTALL)
@@ -156,13 +156,6 @@ def framenet_task(frame_name, sentence):
     info = frame_info_block(frame_name, _clean(frame.definition), elements)
     prompt = FRAMENET_PROMPT.format(frame_info=info, input_sentence=sentence)
     return prompt, sorted(e[0] for e in elements), sentence.replace("**", "")
-
-
-def custom_task(name, definition, roles, sentence):
-    """A schema of your own, in the FrameNet prompt format. roles: (role, core type, definition)."""
-    info = frame_info_block(name, definition, roles)
-    prompt = FRAMENET_PROMPT.format(frame_info=info, input_sentence=sentence)
-    return prompt, sorted(r[0] for r in roles), sentence.replace("**", "")
 
 
 def squad_task(passage, question):
@@ -197,11 +190,22 @@ def wdc_pave_task(category, title, description, attributes):
     return prompt, attributes, source
 
 
-def simple_tokenize(sentence):
-    """Space out punctuation as in FrameNet text (span decoding picks whole words)."""
-    s = re.sub(r"([.,!?;:()\"])", r" \1 ", sentence)
-    s = re.sub(r"(?<=\w)('s|n't|'re|'ve|'ll|'d|'m)\b", r" \1", s)
-    return " ".join(s.split())
+def schema_task(schema, text):
+    """Your own extraction schema: {field: description} (description may be "")."""
+    fields = "
+".join(f"- {k}: {d}" if d else f"- {k}" for k, d in schema.items())
+    prompt = ("Extract the listed fields from the text using exact text spans from the text. "
+              "If more than one span fills a field, give one. "
+              "Leave a field empty when the text does not provide a value. "
+              "Return the result in a JSON code block.
+
+"
+              f"Fields:
+{fields}
+
+Text:
+{text}")
+    return prompt, list(schema), text
 
 
 # ---------- decoding ----------
@@ -256,12 +260,23 @@ def template_ids(tokenizer, prompt, keys, n):
     return ids
 
 
-def span_candidates(tokenizer, source, n, forbidden):
-    """Every contiguous word span of the source that fits in n tokens."""
-    words, seen = source.split(), set()
-    for i in range(len(words)):
-        for j in range(i + 1, len(words) + 1):
-            toks = tuple(tokenizer.encode(" ".join(words[i:j]), add_special_tokens=False))
+def span_candidates(tokenizer, source, n, forbidden, fine=False):
+    """Every contiguous span of the source that fits in n tokens.
+
+    fine=False: spans of whitespace-separated words (the paper's setting; its data is pre-tokenized).
+    fine=True:  spans may also start or end at punctuation, for raw text ("Texas." -> "Texas").
+    """
+    if fine:
+        bounds = [(m.start(), m.end()) for m in re.finditer(r"\w+|[^\w\s]", source)]
+        text = lambda i, j: source[bounds[i][0]:bounds[j - 1][1]]
+    else:
+        words = source.split()
+        bounds = words
+        text = lambda i, j: " ".join(words[i:j])
+    seen = set()
+    for i in range(len(bounds)):
+        for j in range(i + 1, len(bounds) + 1):
+            toks = tuple(tokenizer.encode(text(i, j), add_special_tokens=False))
             if toks and len(toks) <= n:
                 if forbidden.isdisjoint(toks):
                     seen.add(toks)
@@ -304,12 +319,13 @@ def show_slot(tokenizer, ids, null_id):
 
 
 @torch.no_grad()
-def infill(model, tokenizer, task, n=N, decoding="span"):
+def infill(model, tokenizer, task, n=N, decoding="span", fine_spans=False):
     """Fill the JSON template in ONE forward pass.
 
     decoding="greedy": most likely token at every mask position.
     decoding="span":   per field, the highest-scoring contiguous source span or the empty value
                        (the paper's contiguous-span decoding; needs a model with <|null|>).
+    fine_spans=True lets spans start or end at punctuation (use for raw, untokenized text).
     Returns (prediction dict, raw slot strings, seconds).
     """
     prompt, keys, source = task
@@ -325,7 +341,7 @@ def infill(model, tokenizer, task, n=N, decoding="span"):
     positions = [i for i, t in enumerate(ids) if t == tokenizer.mask_token_id]
     if decoding == "span":
         forbidden = {tokenizer.mask_token_id, tokenizer.eos_token_id, tokenizer.pad_token_id, null_id}
-        cands = span_candidates(tokenizer, source, n, forbidden)
+        cands = span_candidates(tokenizer, source, n, forbidden, fine=fine_spans)
         rows = [[null_id] * n] + [list(c) + [null_id] * (n - len(c)) for c in cands]
         cand_mat = torch.tensor(rows, device=model.device)
         arange = torch.arange(n, device=model.device)
@@ -423,7 +439,9 @@ report(pred, raw, sec, gold=EXAMPLE_GOLD)
 """)
 
 code(r"""
-unload(model)
+del model  # free the base model before loading the TAT model
+free_gpu()
+print(f"GPU memory still allocated: {torch.cuda.memory_allocated() / 1e9:.1f} GB")
 """)
 
 # ---------------------------------------------------------------------------------------------
@@ -555,40 +573,31 @@ report(*infill(model, tok, task, n=N, decoding="span"), gold=gold)
 
 # ---------------------------------------------------------------------------------------------
 md(r"""
-## Part 4: try your own
+## Part 4: try your own schema
 
-### A FrameNet frame
+Write any schema as a Python dict of `{field: description}` (a description can be `""`), and any
+text. The model fills every field in one forward pass, leaving a field empty when the text does
+not contain it. The fields appear in the JSON in the order you write them.
 
-Pick any [FrameNet 1.7 frame](https://framenet.icsi.berkeley.edu/frameIndex) and mark the target
-word with `**`. `simple_tokenize` separates punctuation so that spans line up with words.
+Keep in mind:
+- The TAT model was trained only on FrameNet, so this is zero-shot. The paper finds transfer works
+  but is weaker than in-domain, so expect some misses.
+- Each value is an exact span of the text, at most `N` = 20 tokens long.
 """)
 
 code(r"""
-task = framenet_task("Commerce_sell",
-                     simple_tokenize("Last week the gallery **sold** two paintings to a private collector for $ 2 million."))
-report(*infill(model, tok, task, n=N, decoding="span"))
-""")
+SCHEMA = {
+    "company":       "the organization that is hiring",
+    "job_title":     "the position being filled",
+    "location":      "where the job is based",
+    "salary":        "how much the job pays",
+    "start_date":    "when the job starts",
+    "contact_email": "where to send an application",
+}
+TEXT = ("Acme Robotics is hiring a senior firmware engineer in Austin, Texas. "
+        "The role pays $150,000 a year. Send your resume to jobs@acme-robotics.com.")
 
-md(r"""
-### Your own schema (experimental)
-
-A schema that is not in FrameNet, written in the same prompt format. This is zero-shot transfer,
-which the paper finds works only partly, so expect weaker results than on FrameNet frames.
-""")
-
-code(r"""
-task = custom_task(
-    name="Hiring",
-    definition="An Employer hires an Employee to fill a Position.",
-    roles=[("Employer", "Core", "The person or organization that hires."),
-           ("Employee", "Core", "The person who is hired."),
-           ("Position", "Core", "The job the Employee is hired for."),
-           ("Time", "Peripheral", "When the hiring happens."),
-           ("Place", "Peripheral", "Where the hiring happens."),
-           ("Salary", "Peripheral", "What the Employee is paid.")],
-    sentence=simple_tokenize("Acme **hired** Maria Lopez as head of sales last May."),
-)
-report(*infill(model, tok, task, n=N, decoding="span"))
+report(*infill(model, tok, schema_task(SCHEMA, TEXT), n=N, decoding="span", fine_spans=True))
 """)
 
 
