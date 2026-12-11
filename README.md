@@ -1,6 +1,6 @@
 # Teaching Masked Diffusion Language Models to Say Nothing
 
-![Paper](https://img.shields.io/badge/Paper-coming%20soon-lightgrey)
+[![arXiv](https://img.shields.io/badge/arXiv-2612.16095-b31b1b.svg)](https://arxiv.org/abs/2612.16095)
 [![Model on Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Model-iLLaDA--8B--Instruct--TAT-yellow)](https://huggingface.co/anon-2027-tat/iLLaDA-8B-Instruct-TAT)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/JDevasier/token-abstention-training/blob/main/notebooks/tat_demo.ipynb)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -18,7 +18,7 @@ templates in a single diffusion step, approaching a size-equivalent autoregressi
 the throughput. Out-of-domain and cross-task transfer experiments demonstrate that TAT generalizes
 abstention capabilities across tasks and MDLMs.
 
-**Paper:** coming soon
+**Paper:** [arXiv:2612.16095](https://arxiv.org/abs/2612.16095)
 
 **Model:** `anon-2027-tat/iLLaDA-8B-Instruct-TAT`
 ([Hugging Face](https://huggingface.co/anon-2027-tat/iLLaDA-8B-Instruct-TAT))
